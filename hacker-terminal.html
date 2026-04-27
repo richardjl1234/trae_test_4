@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hacker Terminal</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+            height: 100vh;
+            position: relative;
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        .terminal-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 900px;
+            height: 80vh;
+            background: rgba(0, 20, 0, 0.9);
+            border: 2px solid #00ff00;
+            border-radius: 10px;
+            z-index: 10;
+            box-shadow: 
+                0 0 20px rgba(0, 255, 0, 0.3),
+                inset 0 0 20px rgba(0, 255, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-header {
+            background: linear-gradient(180deg, #003300, #001a00);
+            padding: 12px 20px;
+            border-bottom: 1px solid #00ff00;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .terminal-title {
+            color: #00ff00;
+            font-size: 14px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .terminal-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .terminal-btn {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .btn-close { background: #ff5f57; }
+        .btn-minimize { background: #ffbd2e; }
+        .btn-maximize { background: #28ca41; }
+
+        .terminal-body {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .terminal-body::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .terminal-body::-webkit-scrollbar-track {
+            background: #001a00;
+        }
+
+        .terminal-body::-webkit-scrollbar-thumb {
+            background: #00ff00;
+            border-radius: 4px;
+        }
+
+        .output-line {
+            color: #00ff00;
+            font-size: 14px;
+            line-height: 1.8;
+            margin-bottom: 5px;
+            text-shadow: 0 0 5px #00ff00;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .output-line.warning {
+            color: #ffff00;
+            text-shadow: 0 0 5px #ffff00;
+        }
+
+        .output-line.error {
+            color: #ff0000;
+            text-shadow: 0 0 5px #ff0000;
+        }
+
+        .output-line.success {
+            color: #00ff00;
+            font-weight: bold;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+
+        .progress-container {
+            padding: 15px 20px;
+            border-top: 1px solid #00ff00;
+            background: rgba(0, 30, 0, 0.8);
+        }
+
+        .progress-label {
+            color: #00ff00;
+            font-size: 12px;
+            margin-bottom: 8px;
+            text-shadow: 0 0 5px #00ff00;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #001a00;
+            border: 1px solid #00ff00;
+            border-radius: 3px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #003300, #00ff00);
+            width: 0%;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px #00ff00;
+        }
+
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00ff00;
+            font-size: 12px;
+            font-weight: bold;
+            text-shadow: 0 0 5px #00ff00;
+            z-index: 5;
+        }
+
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-btn {
+            background: rgba(0, 50, 0, 0.8);
+            border: 2px solid #00ff00;
+            color: #00ff00;
+            padding: 10px 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s;
+            text-shadow: 0 0 5px #00ff00;
+        }
+
+        .control-btn:hover {
+            background: #00ff00;
+            color: #000;
+            box-shadow: 0 0 20px #00ff00;
+        }
+
+        .control-btn.muted {
+            border-color: #666;
+            color: #666;
+            text-shadow: none;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .overlay.show {
+            display: flex;
+        }
+
+        .access-granted {
+            text-align: center;
+            animation: pulse 0.5s ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .access-granted h1 {
+            color: #00ff00;
+            font-size: 72px;
+            font-weight: bold;
+            text-shadow: 
+                0 0 20px #00ff00,
+                0 0 40px #00ff00,
+                0 0 60px #00ff00;
+            margin-bottom: 30px;
+            animation: textGlow 1.5s infinite alternate;
+        }
+
+        @keyframes textGlow {
+            from {
+                text-shadow: 
+                    0 0 20px #00ff00,
+                    0 0 40px #00ff00,
+                    0 0 60px #00ff00;
+            }
+            to {
+                text-shadow: 
+                    0 0 30px #00ff00,
+                    0 0 60px #00ff00,
+                    0 0 90px #00ff00,
+                    0 0 120px #00ff00;
+            }
+        }
+
+        .access-granted p {
+            color: #00ff00;
+            font-size: 24px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .glitch {
+            animation: glitch 0.3s infinite;
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        .scanline {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(0, 255, 0, 0.1);
+            animation: scanline 3s linear infinite;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        @keyframes scanline {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        .stats {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+            color: #00ff00;
+            font-size: 12px;
+            text-shadow: 0 0 5px #00ff00;
+        }
+
+        .stats span {
+            display: inline-block;
+            margin-right: 20px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div class="scanline"></div>
+    
+    <div class="controls">
+        <button class="control-btn" id="soundBtn">🔊 音效开启</button>
+        <button class="control-btn" id="restartBtn">🔄 重新开始</button>
+    </div>
+
+    <div class="terminal-container">
+        <div class="terminal-header">
+            <div class="terminal-buttons">
+                <span class="terminal-btn btn-close"></span>
+                <span class="terminal-btn btn-minimize"></span>
+                <span class="terminal-btn btn-maximize"></span>
+            </div>
+            <div class="terminal-title">root@darknet:~# System Breach Terminal</div>
+            <div class="terminal-buttons"></div>
+        </div>
+        <div class="terminal-body" id="terminalBody"></div>
+        <div class="progress-container" id="progressContainer" style="display: none;">
+            <div class="progress-label" id="progressLabel">进度: 初始化中...</div>
+            <div class="progress-bar">
+                <div class="progress-text" id="progressText">0%</div>
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="stats">
+        <span>CPU: <span id="cpuStat">23%</span></span>
+        <span>MEM: <span id="memStat">67%</span></span>
+        <span>NET: <span id="netStat">ONLINE</span></span>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <div class="access-granted">
+            <h1 id="accessText">ACCESS GRANTED</h1>
+            <p>系统已被成功入侵</p>
+            <p style="margin-top: 20px; font-size: 16px;">按任意键或点击继续</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const terminalBody = document.getElementById('terminalBody');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressLabel = document.getElementById('progressLabel');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const overlay = document.getElementById('overlay');
+        const soundBtn = document.getElementById('soundBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const accessText = document.getElementById('accessText');
+
+        let soundEnabled = true;
+        let audioContext = null;
+        let isRunning = false;
+        let currentProgress = 0;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const matrixChars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+        const charArray = matrixChars.split('');
+        const fontSize = 14;
+        let columns = canvas.width / fontSize;
+        let drops = [];
+
+        function initMatrix() {
+            columns = canvas.width / fontSize;
+            drops = [];
+            for (let i = 0; i < columns; i++) {
+                drops[i] = Math.random() * -100;
+            }
+        }
+        initMatrix();
+
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#00ff00';
+            ctx.font = fontSize + 'px monospace';
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = charArray[Math.floor(Math.random() * charArray.length)];
+                const x = i * fontSize;
+                const y = drops[i] * fontSize;
+
+                ctx.fillStyle = 'rgba(0, 255, 0, 0.3)';
+                ctx.fillText(text, x, y);
+
+                ctx.fillStyle = '#00ff00';
+                ctx.fillText(text, x, y - fontSize);
+
+                if (y > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+
+            requestAnimationFrame(drawMatrix);
+        }
+        drawMatrix();
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(frequency, duration, type = 'square', volume = 0.1) {
+            if (!soundEnabled || !audioContext) return;
+
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.value = frequency;
+            oscillator.type = type;
+
+            gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        function playBeep() {
+            playSound(800, 0.1, 'square', 0.1);
+        }
+
+        function playTyping() {
+            playSound(200 + Math.random() * 300, 0.05, 'triangle', 0.05);
+        }
+
+        function playSuccess() {
+            if (!soundEnabled || !audioContext) return;
+            playSound(523, 0.15, 'sine', 0.2);
+            setTimeout(() => playSound(659, 0.15, 'sine', 0.2), 150);
+            setTimeout(() => playSound(784, 0.3, 'sine', 0.2), 300);
+        }
+
+        function playGlitch() {
+            if (!soundEnabled || !audioContext) return;
+            playSound(100 + Math.random() * 500, 0.05, 'sawtooth', 0.1);
+        }
+
+        const messages = [
+            { text: '[*] 初始化渗透测试模块...', delay: 50, type: 'normal' },
+            { text: '[*] 加载攻击向量...', delay: 40, type: 'normal' },
+            { text: '[*] 扫描目标网络: 192.168.1.0/24', delay: 60, type: 'normal' },
+            { text: '[+] 发现开放端口: 22, 80, 443, 3306, 8080', delay: 50, type: 'success' },
+            { text: '[*] 尝试SSH暴力破解...', delay: 70, type: 'normal' },
+            { text: '[-] 用户名: admin - 失败', delay: 30, type: 'error' },
+            { text: '[-] 用户名: root - 失败', delay: 30, type: 'error' },
+            { text: '[-] 用户名: user - 失败', delay: 30, type: 'error' },
+            { text: '[!] 检测到防火墙规则...', delay: 80, type: 'warning' },
+            { text: '[*] 绕过防火墙: 使用SQL注入向量', delay: 60, type: 'normal' },
+            { text: '[+] SQL注入成功! 数据库连接已建立', delay: 50, type: 'success' },
+            { text: '[*] 提取用户凭据...', delay: 40, type: 'normal' },
+            { text: '    Username: administrator', delay: 30, type: 'normal' },
+            { text: '    Password: ********', delay: 30, type: 'normal' },
+            { text: '[*] 破解哈希密码...', delay: 100, type: 'normal' },
+            { text: '    使用彩虹表攻击...', delay: 50, type: 'normal' },
+            { text: '    GPU加速: 启用', delay: 40, type: 'normal' },
+            { text: '    哈希率: 12,456,789 H/s', delay: 40, type: 'normal' },
+        ];
+
+        const climaxMessages = [
+            { text: '[!] 警告: 检测到入侵检测系统!', delay: 20, type: 'warning' },
+            { text: '[*] 部署反取证工具...', delay: 15, type: 'normal' },
+            { text: '[*] 清除系统日志...', delay: 10, type: 'normal' },
+            { text: '[*] 伪装IP地址...', delay: 15, type: 'normal' },
+            { text: '[*] 通过TOR网络路由流量...', delay: 20, type: 'normal' },
+            { text: '[*] 注入后门程序...', delay: 25, type: 'normal' },
+            { text: '[+] 后门已安装: /var/www/html/shell.php', delay: 15, type: 'success' },
+            { text: '[*] 提升权限...', delay: 20, type: 'normal' },
+            { text: '[+] 成功获取ROOT权限!', delay: 25, type: 'success' },
+            { text: '[*] 转储所有数据库...', delay: 15, type: 'normal' },
+            { text: '    - users.sql (2.4 MB)', delay: 10, type: 'normal' },
+            { text: '    - credit_cards.sql (8.2 MB)', delay: 10, type: 'normal' },
+            { text: '    - passwords.sql (1.1 MB)', delay: 10, type: 'normal' },
+            { text: '    - private_keys.enc (500 KB)', delay: 10, type: 'normal' },
+            { text: '[*] 加密传输数据...', delay: 15, type: 'normal' },
+            { text: '[*] 建立加密通道...', delay: 20, type: 'normal' },
+            { text: '[*] 下载敏感文件...', delay: 15, type: 'normal' },
+        ];
+
+        function addLine(text, type = 'normal') {
+            const line = document.createElement('div');
+            line.className = 'output-line';
+            
+            if (type === 'warning') {
+                line.classList.add('warning');
+            } else if (type === 'error') {
+                line.classList.add('error');
+            } else if (type === 'success') {
+                line.classList.add('success');
+            }
+            
+            line.textContent = text;
+            terminalBody.appendChild(line);
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+
+        function addRandomChars(count) {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?';
+            let result = '';
+            for (let i = 0; i < count; i++) {
+                result += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return result;
+        }
+
+        async function typeText(text, delay, type) {
+            let displayText = '';
+            const line = document.createElement('div');
+            line.className = 'output-line';
+            
+            if (type === 'warning') {
+                line.classList.add('warning');
+            } else if (type === 'error') {
+                line.classList.add('error');
+            } else if (type === 'success') {
+                line.classList.add('success');
+            }
+            
+            terminalBody.appendChild(line);
+
+            for (let i = 0; i < text.length; i++) {
+                displayText += text[i];
+                line.textContent = displayText + '█';
+                terminalBody.scrollTop = terminalBody.scrollHeight;
+                
+                if (Math.random() > 0.7) {
+                    playTyping();
+                }
+                
+                await sleep(delay);
+            }
+            
+            line.textContent = displayText;
+            playBeep();
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function updateProgress(percent, label) {
+            currentProgress = percent;
+            progressFill.style.width = percent + '%';
+            progressText.textContent = Math.floor(percent) + '%';
+            if (label) {
+                progressLabel.textContent = '进度: ' + label;
+            }
+        }
+
+        function updateStats() {
+            const cpu = document.getElementById('cpuStat');
+            const mem = document.getElementById('memStat');
+            
+            cpu.textContent = Math.floor(20 + Math.random() * 80) + '%';
+            mem.textContent = Math.floor(50 + Math.random() * 50) + '%';
+        }
+
+        async function runHackSequence() {
+            if (isRunning) return;
+            isRunning = true;
+            
+            initAudio();
+            terminalBody.innerHTML = '';
+            overlay.classList.remove('show');
+            progressContainer.style.display = 'none';
+            currentProgress = 0;
+
+            addLine('');
+            addLine('  ██████╗ ███████╗███╗   ██╗███████╗████████╗██████╗  █████╗ ████████╗██╗ ██████╗ ');
+            addLine('  ██╔══██╗██╔════╝████╗  ██║██╔════╝╚══██╔══╝██╔══██╗██╔══██╗╚══██╔══╝██║██╔═══██╗');
+            addLine('  ██████╔╝█████╗  ██╔██╗ ██║█████╗     ██║   ██████╔╝███████║   ██║   ██║██║   ██║');
+            addLine('  ██╔═══╝ ██╔══╝  ██║╚██╗██║██╔══╝     ██║   ██╔══██╗██╔══██║   ██║   ██║██║   ██║');
+            addLine('  ██║     ███████╗██║ ╚████║███████╗   ██║   ██║  ██║██║  ██║   ██║   ██║╚██████╔╝');
+            addLine('  ╚═╝     ╚══════╝╚═╝  ╚═══╝╚══════╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝ ╚═════╝ ');
+            addLine('');
+            addLine('  [ SYSTEM v3.7.2 | UNAUTHORIZED ACCESS DETECTED | SECURITY BREACH IMMINENT ]');
+            addLine('');
+            addLine('='.repeat(80));
+            addLine('');
+
+            await sleep(1000);
+
+            for (const msg of messages) {
+                await typeText(msg.text, msg.delay, msg.type);
+                await sleep(Math.random() * 300);
+            }
+
+            progressContainer.style.display = 'block';
+            updateProgress(0, '正在破解密码...');
+
+            for (let i = 0; i < 30; i++) {
+                addLine('    尝试: ' + addRandomChars(8) + ' ... 失败', 'error');
+                await sleep(50);
+                updateProgress(i * 0.5, '正在破解密码... 尝试 ' + (i + 1) + '/50');
+                playGlitch();
+            }
+
+            updateProgress(30, '密码破解中...');
+
+            const randomLines = 50;
+            for (let i = 0; i < randomLines; i++) {
+                const randomText = addRandomChars(40 + Math.floor(Math.random() * 40));
+                addLine(randomText, 'normal');
+                terminalBody.scrollTop = terminalBody.scrollHeight;
+                
+                if (i % 10 === 0) {
+                    updateProgress(30 + (i / randomLines) * 40, '数据解密中...');
+                }
+                
+                await sleep(30);
+                if (Math.random() > 0.5) playGlitch();
+            }
+
+            updateProgress(70, '进入系统核心...');
+
+            await sleep(500);
+
+            for (const msg of climaxMessages) {
+                await typeText(msg.text, msg.delay, msg.type);
+                updateProgress(70 + (climaxMessages.indexOf(msg) / climaxMessages.length) * 25, '最终阶段...');
+                await sleep(Math.random() * 100);
+            }
+
+            updateProgress(95, '验证访问权限...');
+
+            for (let i = 0; i < 10; i++) {
+                addLine(addRandomChars(60), 'normal');
+                terminalBody.scrollTop = terminalBody.scrollHeight;
+                await sleep(20);
+                playGlitch();
+            }
+
+            updateProgress(100, '完成!');
+
+            await sleep(500);
+
+            addLine('');
+            addLine('='.repeat(80), 'success');
+            addLine('');
+            addLine('  █████╗  ██████╗ ██████╗███████╗███████╗███████╗     ██████╗ ██████╗  █████╗ ███╗   ██╗████████╗███████╗██████╗ ', 'success');
+            addLine(' ██╔══██╗██╔════╝██╔════╝██╔════╝██╔════╝██╔════╝    ██╔════╝ ██╔══██╗██╔══██╗████╗  ██║╚══██╔══╝██╔════╝██╔══██╗', 'success');
+            addLine(' ███████║██║     ██║     █████╗  ███████╗███████╗    ██║  ███╗██████╔╝███████║██╔██╗ ██║   ██║   █████╗  ██║  ██║', 'success');
+            addLine(' ██╔══██║██║     ██║     ██╔══╝  ╚════██║╚════██║    ██║   ██║██╔══██╗██╔══██║██║╚██╗██║   ██║   ██╔══╝  ██║  ██║', 'success');
+            addLine(' ██║  ██║╚██████╗╚██████╗███████╗███████║███████║    ╚██████╔╝██║  ██║██║  ██║██║ ╚████║   ██║   ███████╗██████╔╝', 'success');
+            addLine(' ╚═╝  ╚═╝ ╚═════╝ ╚═════╝╚══════╝╚══════╝╚══════╝     ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝   ╚═╝   ╚══════╝╚═════╝ ', 'success');
+            addLine('');
+            addLine('='.repeat(80), 'success');
+            addLine('');
+
+            playSuccess();
+
+            await sleep(1000);
+
+            document.body.classList.add('glitch');
+            accessText.textContent = 'ACCESS GRANTED';
+            overlay.classList.add('show');
+            
+            await sleep(500);
+            document.body.classList.remove('glitch');
+
+            isRunning = false;
+        }
+
+        soundBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            if (soundEnabled) {
+                soundBtn.textContent = '🔊 音效开启';
+                soundBtn.classList.remove('muted');
+            } else {
+                soundBtn.textContent = '🔇 音效关闭';
+                soundBtn.classList.add('muted');
+            }
+        });
+
+        restartBtn.addEventListener('click', () => {
+            runHackSequence();
+        });
+
+        overlay.addEventListener('click', () => {
+            overlay.classList.remove('show');
+        });
+
+        document.addEventListener('keydown', () => {
+            if (overlay.classList.contains('show')) {
+                overlay.classList.remove('show');
+            }
+        });
+
+        setInterval(updateStats, 1000);
+
+        runHackSequence();
+    </script>
+</body>
+</html>
